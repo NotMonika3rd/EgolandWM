@@ -59,20 +59,43 @@ Linux x86_64 环境，并需要以下依赖：
 - Pixman。
 - XCB、XCB EWMH、XCB ICCCM。
 
-构建配置默认使用以下头文件路径：
+## 原生依赖自动检测与缓存
+
+构建脚本会自动通过 `pkg-config` 检测头文件目录、链接参数、库目录以及实际库文件位置，不需要在 `build.gradle.kts` 或 `wlroots.def` 中硬编码这些路径。
+
+检测结果缓存到：
 
 ```text
-/usr/include
-/usr/include/wlroots-0.20
-/usr/include/pixman-1
-/usr/include/libdrm
+.gradle/egoland-native-deps.properties
 ```
 
-`wlroots.def` 默认链接：
+缓存内容包括：
 
-```text
--lwlroots-0.20 -lwayland-server -lxkbcommon -lxcb -lxcb-ewmh -lxcb-icccm -lpixman-1
+- `includeDirs`：头文件目录。
+- `libDirs`：`pkg-config` 提供的库目录。
+- `libFiles`：实际检测到的 `.so` / `.a` 文件。
+- `linkFlags`：最终传给链接器的参数。
+
+如果 `pkg-config` 不可用或缺少对应 `.pc` 文件，构建脚本会回退到常见系统路径。
+
+如需手动覆盖检测结果，可使用以下环境变量：
+
+```bash
+PKG_CONFIG=/path/to/pkg-config
+EGOLAND_INCLUDE_DIRS=/path/to/include1:/path/to/include2
+EGOLAND_LIB_DIRS=/path/to/lib1:/path/to/lib2
+EGOLAND_LINK_FLAGS="-L/path/to/lib -lwlroots-0.20 ..."
 ```
+
+其中 `EGOLAND_INCLUDE_DIRS` 与 `EGOLAND_LINK_FLAGS` 需要同时设置才会启用覆盖模式。
+
+刷新缓存：
+
+```bash
+./gradlew refreshNativeDepsCache --no-daemon
+```
+
+或在任意构建命令后追加 `-PrefreshNativeDepsCache` 强制重新检测并覆盖缓存。
 
 仓库内包含 layer-shell 协议 XML 和生成的协议头：
 
@@ -238,7 +261,7 @@ src/linuxMain/cinterop/
 - layer-shell 为基础实现，不做完整 exclusive zone 可用区计算。
 - 没有运行时 IPC 或动态重载配置，修改配置后需要重启 compositor。
 - 默认使用系统默认 XKB keymap，不支持在配置文件中自定义布局。
-- cinterop 路径与系统 wlroots 0.20 头文件布局相关。
+- 原生依赖自动检测依赖 `pkg-config`；非标准安装位置需要通过环境变量覆盖。
 
 ## 验证
 
